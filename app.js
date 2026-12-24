@@ -1,0 +1,173 @@
+const CLE = 'tantana-v1';
+const DEP = {
+  'Alimentation': ['Yaourt','Œufs','Frites','Goûter','Flocon','Rezega','Poulet','Steak'],
+  'Séance sport': ['Séance de la semaine'],
+  'Crédit Yas': ['Dépôt Mbola','Carte crédit'],
+  'Mets': ['Mets de la semaine'],
+  'Autres': ['Autre dépense']
+};
+const REC = { 'Budget': ['Budget de la semaine'], 'Kandra': ['Kandra du mois'], 'Autres recettes': ['Autre recette'] };
+
+let data = { ops: [], perso: [] };
+try { data = JSON.parse(localStorage.getItem(CLE)) || data; } catch (e) {}
+
+let vue = 'bord', periode = 's', ref = new Date(), type = 'd', edition = null;
+const $ = s => document.querySelector(s);
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const ar = n => Math.round(n).toLocaleString('fr-FR') + ' Ar';
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const jolie = d => new Date(d + 'T12:00').toLocaleDateString('fr-FR', { day:'numeric', month:'short' });
+const somme = (ops, t) => ops.filter(o => o.t === t).reduce((s, o) => s + o.q * o.m, 0);
+function sauver() {
+  try { localStorage.setItem(CLE, JSON.stringify(data)); }
+  catch (e) { alert('Enregistrement impossible : mémoire du navigateur pleine ou bloquée.'); }
+}
+
+// Début et fin de la période affichée (la semaine commence le lundi)
+function bornes(p = periode, d = ref) {
+  let a = new Date(d.getFullYear(), d.getMonth(), d.getDate()), b = new Date(a);
+  if (p === 's') { a.setDate(a.getDate() - (a.getDay() + 6) % 7); b = new Date(a); b.setDate(a.getDate() + 6); }
+  if (p === 'm') { a.setDate(1); b = new Date(a.getFullYear(), a.getMonth() + 1, 0); }
+  return [iso(a), iso(b)];
+}
+const dans = ([a, b]) => data.ops.filter(o => o.d >= a && o.d <= b);
+
+function tableau(ops, t) {
+  const tot = somme(ops, t), g = {};
+  ops.filter(o => o.t === t).forEach(o => {
+    const k = o.c + ' : ' + o.n;
+    g[k] = g[k] || { q: 0, v: 0 };
+    g[k].q += o.q; g[k].v += o.q * o.m;
+  });
+  const lignes = Object.entries(g).sort((a, b) => b[1].v - a[1].v);
+  if (!lignes.length) return '<p class="doux">Rien pour cette période. Touchez « Ajouter » pour saisir.</p>';
+  return `<div class="bloc"><table><tr><th>Poste</th><th class="n">Qté</th><th class="n">Montant</th></tr>${lignes.map(([k, x]) =>
+    `<tr><td>${esc(k)}<div class="barre" style="width:${x.v / tot * 100}%"></div></td><td class="n">${x.q}</td><td class="n">${ar(x.v)}<div class="doux">${Math.round(x.v / tot * 100)} %</div></td></tr>`).join('')}</table></div>`;
+}
+
+function conseils() {
+  const auj = new Date(), mois = dans(bornes('m', auj)), sem = dans(bornes('s', auj));
+  const reste = somme(mois, 'r') - somme(mois, 'd');
+  const jours = new Date(auj.getFullYear(), auj.getMonth() + 1, 0).getDate() - auj.getDate() + 1;
+  const manque = ['Séance sport','Crédit Yas','Mets','Budget'].filter(c => !sem.some(o => o.c === c));
+  if (!mois.some(o => o.c === 'Kandra')) manque.push('Kandra (mois)');
+  return `<div class="bloc">${reste >= 0
+    ? `Reste ce mois : <b>${ar(reste)}</b>, soit <b>${ar(reste / jours)}</b> par jour pendant ${jours} jour(s).`
+    : `<b class="moins">Attention : vos dépenses du mois dépassent vos recettes de ${ar(-reste)}.</b>`}
+    ${manque.length ? `<p class="doux">Pas encore saisi : ${manque.join(', ')}.</p>` : ''}</div>`;
+}
+
+function bord() {
+  const [a, b] = bornes(), ops = dans([a, b]), r = somme(ops, 'r'), d = somme(ops, 'd');
+  const fin = iso(new Date()) < b ? iso(new Date()) : b;
+  const nb = fin < a ? 0 : Math.round((new Date(fin) - new Date(a)) / 864e5) + 1;
+  return `<div class="doux">Solde de la période</div><div class="solde ${r - d < 0 ? 'moins' : ''}">${ar(r - d)}</div>
+  <div class="duo"><div class="bloc">Recettes<br><b class="plus">${ar(r)}</b></div><div class="bloc">Dépenses<br><b class="moins">${ar(d)}</b></div></div>
+  ${periode !== 'j' && nb ? `<p class="doux">Dépense moyenne : ${ar(d / nb)} par jour.</p>` : ''}
+  ${conseils()}<h2>Mes dépenses</h2>${tableau(ops, 'd')}<h2>Mes recettes</h2>${tableau(ops, 'r')}`;
+}
+
+function articles() {
+  const l = [];
+  Object.entries(type === 'd' ? DEP : REC).forEach(([c, ns]) => ns.forEach(n => l.push([c, n])));
+  data.perso.filter(x => x.t === type).forEach(x => l.push([x.c, x.n]));
+  return l;
+}
+
+function ajout() {
+  const o = data.ops.find(x => x.id === edition);
+  const cats = Object.keys(type === 'd' ? DEP : REC);
+  return `<div class="duo"><button data-t="d" class="${type === 'd' ? 'principal' : ''}">Dépense</button><button data-t="r" class="${type === 'r' ? 'principal' : ''}">Recette</button></div>
+  <label for="art">Article</label><select id="art">${cats.map(c => `<optgroup label="${c}">${articles().filter(x => x[0] === c).map(([, n]) =>
+    `<option value="${esc(c + '|' + n)}" ${o && o.c === c && o.n === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}<option value="+">Nouvel article…</option></select>
+  <div id="nouveau" hidden><label for="cat">Catégorie</label><select id="cat">${cats.map(c => `<option>${c}</option>`).join('')}</select><label for="nom">Nom de l’article</label><input id="nom" maxlength="40"></div>
+  <div class="duo"><div><label for="q">Quantité</label><input id="q" type="number" inputmode="decimal" min="0" step="any" value="${o ? o.q : 1}"></div>
+  <div><label for="m">Prix unitaire (Ar)</label><input id="m" type="number" inputmode="decimal" min="0" step="any" value="${o ? o.m : ''}"></div></div>
+  <label for="d">Date</label><input id="d" type="date" value="${o ? o.d : iso(new Date())}">
+  <p>Total : <b id="total"></b></p><button class="principal" id="ok">${o ? 'Modifier' : 'Enregistrer'}</button>`;
+}
+
+function hist() {
+  const ops = dans(bornes()).sort((a, b) => b.d.localeCompare(a.d));
+  if (!ops.length) return '<p class="doux">Aucune saisie sur cette période.</p>';
+  return ops.map(o => `<div class="bloc"><b class="${o.t === 'r' ? 'plus' : 'moins'}">${o.t === 'r' ? '+' : '−'} ${ar(o.q * o.m)}</b> ${esc(o.n)}
+  <div class="doux">${jolie(o.d)}, ${esc(o.c)}, ${o.q} × ${ar(o.m)}</div><button data-mod="${o.id}">Modifier</button> <button data-sup="${o.id}">Supprimer</button></div>`).join('');
+}
+
+const reg = () => `<div class="bloc">Vos données restent uniquement sur cet appareil. Faites une sauvegarde chaque semaine.
+<button class="principal" id="exp">Sauvegarder (fichier JSON)</button><button class="principal" id="csv">Exporter vers Excel (CSV)</button>
+<label for="imp">Restaurer une sauvegarde</label><input id="imp" type="file" accept=".json"></div>`;
+
+function afficher() {
+  const [a, b] = bornes();
+  $('#titre').textContent = periode === 'j' ? jolie(a) : periode === 's' ? `${jolie(a)} au ${jolie(b)}`
+    : ref.toLocaleDateString('fr-FR', { month:'long', year:'numeric' });
+  document.querySelectorAll('[data-p]').forEach(x => x.classList.toggle('actif', x.dataset.p === periode));
+  document.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('actif', x.dataset.v === vue));
+  $('#periodes').hidden = $('#nav-date').hidden = vue === 'ajout' || vue === 'reg';
+  $('#periodes').style.display = $('#nav-date').style.display = $('#periodes').hidden ? 'none' : 'flex';
+  $('#vue').innerHTML = { bord, ajout, hist, reg }[vue]();
+  if (vue === 'ajout') { if (!edition) dernierPrix(); calculer(); }
+}
+
+// Calcul automatique : reprend le dernier prix saisi pour l'article choisi
+function dernierPrix() {
+  const [c, n] = $('#art').value.split('|');
+  const o = [...data.ops].reverse().find(x => x.t === type && x.c === c && x.n === n);
+  $('#m').value = o ? o.m : '';
+}
+const calculer = () => $('#total').textContent = ar(($('#q').value || 0) * ($('#m').value || 0));
+
+function enregistrer() {
+  let [c, n] = $('#art').value.split('|');
+  if ($('#art').value === '+') { c = $('#cat').value; n = $('#nom').value.trim().replaceAll('|', ' '); }
+  const q = Number($('#q').value), m = Number($('#m').value), d = $('#d').value;
+  if (!n || !(q > 0) || !(m > 0) || !d) return alert('Indiquez l’article, la quantité, le prix et la date.');
+  if ($('#art').value === '+' && !articles().some(x => x[0] === c && x[1] === n)) data.perso.push({ t: type, c, n });
+  const op = { id: edition || Date.now(), t: type, c, n, q, m, d };
+  const i = data.ops.findIndex(x => x.id === edition);
+  if (i < 0) data.ops.push(op); else data.ops[i] = op;
+  sauver(); edition = null; ref = new Date(d + 'T12:00'); vue = 'bord'; afficher();
+}
+
+function telecharger(nom, contenu) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([contenu])); a.download = nom; a.click();
+}
+
+document.addEventListener('click', e => {
+  const x = e.target.closest('button'); if (!x) return;
+  const k = x.dataset;
+  if (k.p) periode = k.p;
+  else if (k.v) { vue = k.v; edition = null; }
+  else if (k.t) { type = k.t; edition = null; }
+  else if (k.mod) { const o = data.ops.find(y => y.id == k.mod); edition = o.id; type = o.t; vue = 'ajout'; }
+  else if (k.sup) { if (!confirm('Supprimer cette saisie ?')) return; data.ops = data.ops.filter(y => y.id != k.sup); sauver(); }
+  else if (x.id === 'prec' || x.id === 'suiv') {
+    const s = x.id === 'prec' ? -1 : 1;
+    if (periode === 'm') ref = new Date(ref.getFullYear(), ref.getMonth() + s, 1);
+    else ref.setDate(ref.getDate() + s * (periode === 's' ? 7 : 1));
+  }
+  else if (x.id === 'ok') return enregistrer();
+  else if (x.id === 'exp') return telecharger(`tantana-${iso(new Date())}.json`, JSON.stringify(data));
+  else if (x.id === 'csv') return telecharger('tantana.csv', '\ufeffDate;Type;Catégorie;Article;Quantité;Prix;Total\n' +
+    data.ops.map(o => [o.d, o.t === 'd' ? 'Dépense' : 'Recette', o.c, /^[=+\-@]/.test(o.n) ? "'" + o.n : o.n, o.q, o.m, o.q * o.m].join(';').replace(/\n/g, ' ')).join('\n'));
+  else return;
+  afficher();
+});
+document.addEventListener('input', e => { if (e.target.id === 'q' || e.target.id === 'm') calculer(); });
+document.addEventListener('change', async e => {
+  if (e.target.id === 'art') { $('#nouveau').hidden = e.target.value !== '+'; dernierPrix(); calculer(); }
+  if (e.target.id === 'imp') {
+    try {
+      const j = JSON.parse(await e.target.files[0].text());
+      const ok = Array.isArray(j.ops) && Array.isArray(j.perso) && j.ops.every(o => o.q >= 0 && o.m >= 0 && typeof o.q === 'number' && typeof o.m === 'number' && typeof o.id === 'number' && /^\d{4}-\d\d-\d\d$/.test(o.d));
+      if (!ok) throw 0;
+      if (!confirm('Remplacer les données actuelles par cette sauvegarde ?')) return;
+      data = j; sauver(); vue = 'bord'; afficher();
+    } catch (err) { alert('Ce fichier n’est pas une sauvegarde TANTANA valide.'); }
+  }
+});
+
+afficher();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

@@ -1,0 +1,30 @@
+:root{color-scheme:light dark;--fond:#eef3ef;--carte:#fff;--texte:#14201d;--doux:#5b6b66;--vert:#123f3a;--safran:#f2b134;--rouge:#b83b32;--plus:#1d7a4f;--trait:#d3ddd7}
+@media(prefers-color-scheme:dark){:root{--fond:#0e1a18;--carte:#172724;--texte:#e8f0ec;--doux:#9db0a9;--rouge:#ff8a7e;--plus:#67d39b;--trait:#2b403b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--texte);font:16px/1.45 system-ui,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{background:var(--vert);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 14px;border-bottom:5px solid var(--safran)}
+h1{margin:0 0 10px;font:800 26px Georgia,serif;letter-spacing:.08em}
+h2{font-size:17px;margin:20px 0 8px}
+header,main{max-width:640px;margin:auto}
+main{padding:14px}
+button,input,select{font:inherit;color:inherit;border-radius:8px;border:1px solid var(--trait);background:var(--carte);padding:10px}
+input,select{width:100%}
+button{cursor:pointer}
+#periodes,#nav-date{display:flex;gap:6px;align-items:center}
+#periodes button{flex:1;color:var(--texte)}
+#periodes .actif{background:var(--safran);color:#14201d;font-weight:700}
+#nav-date{justify-content:space-between;margin-top:10px}
+#nav-date button{background:none;color:#fff;min-width:44px}
+.solde{font:700 36px Georgia,serif;margin:4px 0}
+.duo{display:flex;gap:10px}.duo>*{flex:1}
+.bloc{background:var(--carte);border:1px solid var(--trait);border-radius:10px;padding:12px;margin-bottom:10px}
+.plus{color:var(--plus)}.moins{color:var(--rouge)}.doux{color:var(--doux);font-size:14px}
+table{width:100%;border-collapse:collapse}
+td,th{padding:8px 4px;border-bottom:1px solid var(--trait);text-align:left;vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap}
+.barre{height:6px;background:var(--safran);border-radius:3px;margin-top:4px}
+label{display:block;margin:10px 0 4px;font-size:14px}
+.principal{width:100%;background:var(--vert);color:#fff;margin-top:14px;font-weight:700}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--carte);border-top:1px solid var(--trait);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;font-size:13px;min-height:60px;border-top:4px solid transparent}
+nav .actif{border-top-color:var(--safran);font-weight:700}

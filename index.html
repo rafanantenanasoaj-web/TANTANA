@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TANTANA</title>
+<meta name="theme-color" content="#123f3a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>TANTANA</h1>
+<div id="periodes"><button data-p="j">Jour</button><button data-p="s">Semaine</button><button data-p="m">Mois</button></div>
+<div id="nav-date"><button id="prec" aria-label="Période précédente">‹</button><span id="titre"></span><button id="suiv" aria-label="Période suivante">›</button></div>
+</header>
+<main id="vue"></main>
+<nav><button data-v="bord">Tableau de bord</button><button data-v="ajout">Ajouter</button><button data-v="hist">Historique</button><button data-v="reg">Sauvegarde</button></nav>
+<script src="app.js"></script>
+</body>
+</html>
