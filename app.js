@@ -13,7 +13,7 @@ try { data = JSON.parse(localStorage.getItem(CLE)) || data; } catch (e) {}
 
 const ICO = {'Alimentation':['🍲','#1e88e5'],'Séance sport':['🏋️','#43a047'],'Crédit Yas':['📱','#f9a825'],'Mets':['🍛','#fb6a3c'],'Autres':['🛍️','#8e44ad'],'Budget':['💵','#00897b'],'Kandra':['💼','#3949ab'],'Autres recettes':['➕','#546e7a']};
 const rond = c => `<span class="rond" style="background:${(ICO[c] || ICO.Autres)[1]}">${(ICO[c] || ICO.Autres)[0]}</span>`;
-let choix = null, message = '';
+let choix = null, message = '', saisis = 0;
 let vue = 'bord', periode = 's', ref = new Date(), type = 'd', edition = null;
 const $ = s => document.querySelector(s);
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -83,18 +83,24 @@ function articles() {
   return l;
 }
 
+function duJour() {
+  const l = data.ops.filter(x => x.d === iso(new Date())).sort((a, b) => b.id - a.id);
+  return l.length ? `<h2>Saisies d’aujourd’hui (${l.length})</h2><div class="bloc">${l.map(ligne).join('')}</div>` : '';
+}
+
 function ajout() {
   const o = data.ops.find(x => x.id === edition);
   const cats = Object.keys(type === 'd' ? DEP : REC);
   const sel = o ? [o.c, o.n] : choix || [];
   return `${message ? `<div class="ok" role="status">${esc(message)}</div>` : ''}<div class="duo"><button data-t="d" class="${type === 'd' ? 'principal' : ''}">Dépense</button><button data-t="r" class="${type === 'r' ? 'principal' : ''}">Recette</button></div>
-  <label for="art">Article</label><select id="art">${cats.map(c => `<optgroup label="${c}">${articles().filter(x => x[0] === c).map(([, n]) =>
+  <label for="art">Article</label><select id="art">${choix && !choix.length ? '<option value="" selected>Choisir un article…</option>' : ''}${cats.map(c => `<optgroup label="${c}">${articles().filter(x => x[0] === c).map(([, n]) =>
     `<option value="${esc(c + '|' + n)}" ${sel[0] === c && sel[1] === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}<option value="+">Nouvel article…</option></select>
   <div id="nouveau" hidden><label for="cat">Catégorie</label><select id="cat">${cats.map(c => `<option>${c}</option>`).join('')}</select><label for="nom">Nom de l’article</label><input id="nom" maxlength="40"></div>
   <div class="duo"><div><label for="q">Quantité</label><input id="q" type="number" inputmode="decimal" min="0" step="any" value="${o ? o.q : 1}"></div>
   <div><label for="m">Prix unitaire (Ar)</label><input id="m" type="number" inputmode="decimal" min="0" step="any" value="${o ? o.m : ''}"></div></div>
   <label for="d">Date</label><input id="d" type="date" value="${o ? o.d : iso(new Date())}">
-  <p>Total : <b id="total"></b></p><button class="principal" id="ok">${o ? 'Modifier' : 'Enregistrer'}</button>`;
+  <p>Total : <b id="total"></b></p>${o ? '' : '<button class="second" id="autre">＋ Ajouter un autre</button>'}<button class="principal" id="ok">${o ? 'Modifier' : 'Enregistrer'}</button>
+  ${o ? '' : duJour()}`;
 }
 
 function hist() {
@@ -128,7 +134,9 @@ function dernierPrix() {
 }
 const calculer = () => $('#total').textContent = ar(($('#q').value || 0) * ($('#m').value || 0));
 
-function enregistrer() {
+function enregistrer(suite) {
+  // Après « Ajouter un autre », Enregistrer sur un formulaire vide termine la saisie
+  if (!suite && !edition && saisis && $('#art').value !== '+' && !$('#m').value) { saisis = 0; choix = null; vue = 'bord'; return afficher(); }
   let [c, n] = $('#art').value.split('|');
   if ($('#art').value === '+') { c = $('#cat').value; n = $('#nom').value.trim().replaceAll('|', ' '); }
   const q = Number($('#q').value), m = Number($('#m').value), d = $('#d').value;
@@ -138,8 +146,9 @@ function enregistrer() {
   const i = data.ops.findIndex(x => x.id === edition);
   if (i < 0) data.ops.push(op); else data.ops[i] = op;
   sauver(); ref = new Date(d + 'T12:00'); choix = [c, n];
-  if (edition) { edition = null; vue = 'bord'; return afficher(); }
-  message = `✓ Enregistré : ${n}, ${ar(q * m)}. Vous pouvez en ajouter un autre.`;
+  if (edition || !suite) { edition = null; choix = null; saisis = 0; vue = 'bord'; afficher(); return scrollTo(0, 0); }
+  saisis++; choix = [];
+  message = `✓ Enregistré : ${n}, ${ar(q * m)}. Saisissez le suivant.`;
   afficher(); $('#d').value = d; scrollTo(0, 0);
 }
 
@@ -151,7 +160,8 @@ function telecharger(nom, contenu) {
 document.addEventListener('click', e => {
   const x = e.target.closest('button'); if (!x) return;
   const k = x.dataset;
-  if (x.id !== 'ok') message = '';
+  if (x.id !== 'ok' && x.id !== 'autre') message = '';
+  if (k.v || k.cat) saisis = 0;
   if (k.cat) { type = k.type; choix = [k.cat, articles().find(a => a[0] === k.cat)[1]]; edition = null; vue = 'ajout'; }
   else if (k.p) periode = k.p;
   else if (k.v) { vue = k.v; edition = null; choix = null; }
@@ -163,7 +173,8 @@ document.addEventListener('click', e => {
     if (periode === 'm') ref = new Date(ref.getFullYear(), ref.getMonth() + s, 1);
     else ref.setDate(ref.getDate() + s * (periode === 's' ? 7 : 1));
   }
-  else if (x.id === 'ok') return enregistrer();
+  else if (x.id === 'ok') return enregistrer(false);
+  else if (x.id === 'autre') return enregistrer(true);
   else if (x.id === 'exp') return telecharger(`tantana-${iso(new Date())}.json`, JSON.stringify(data));
   else if (x.id === 'csv') return telecharger('tantana.csv', '\ufeffDate;Type;Catégorie;Article;Quantité;Prix;Total\n' +
     data.ops.map(o => [o.d, o.t === 'd' ? 'Dépense' : 'Recette', o.c, /^[=+\-@]/.test(o.n) ? "'" + o.n : o.n, o.q, o.m, o.q * o.m].join(';').replace(/\n/g, ' ')).join('\n'));
