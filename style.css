@@ -39,3 +39,5 @@ header{background:linear-gradient(135deg,#0d3b82,#1565c0);border:0;border-radius
 .ok{background:#1d7a4f;color:#fff;padding:10px;border-radius:12px;margin-bottom:10px}
 nav span{display:block;font-size:20px}
 .second{width:100%;margin-top:14px;border:2px solid var(--vert);font-weight:700}
+.tete{display:flex;align-items:center;gap:10px}.tete b:first-of-type{flex:1}
+.suppr{color:var(--rouge);border-color:var(--rouge);font-size:12px;padding:6px 8px}

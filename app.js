@@ -35,17 +35,18 @@ function bornes(p = periode, d = ref) {
 }
 const dans = ([a, b]) => data.ops.filter(o => o.d >= a && o.d <= b);
 
-function tableau(ops, t) {
-  const tot = somme(ops, t), g = {};
-  ops.filter(o => o.t === t).forEach(o => {
-    const k = o.c + ' : ' + o.n;
-    g[k] = g[k] || { q: 0, v: 0 };
-    g[k].q += o.q; g[k].v += o.q * o.m;
+function groupes(ops, de, a) {
+  const cats = {};
+  ops.forEach(o => {
+    const c = cats[o.t + '|' + o.c] ||= { t: o.t, c: o.c, total: 0, art: {} };
+    const x = c.art[o.n] ||= { q: 0, v: 0 };
+    x.q += o.q; x.v += o.q * o.m; c.total += o.q * o.m;
   });
-  const lignes = Object.entries(g).sort((a, b) => b[1].v - a[1].v);
-  if (!lignes.length) return '<p class="doux">Rien pour cette période. Touchez « Ajouter » pour saisir.</p>';
-  return `<div class="bloc"><table><tr><th>Poste</th><th class="n">Qté</th><th class="n">Montant</th></tr>${lignes.map(([k, x]) =>
-    `<tr><td>${esc(k)}<div class="barre" style="width:${x.v / tot * 100}%"></div></td><td class="n">${x.q}</td><td class="n">${ar(x.v)}<div class="doux">${Math.round(x.v / tot * 100)} %</div></td></tr>`).join('')}</table></div>`;
+  const liste = Object.values(cats).sort((x, y) => x.t.localeCompare(y.t) || y.total - x.total);
+  if (!liste.length) return '<p class="doux">Aucune opération.</p>';
+  return liste.map(c => `<div class="bloc"><div class="tete">${rond(c.c)}<b>${esc(c.c)}</b><b class="${c.t === 'r' ? 'plus' : 'moins'}">${c.t === 'r' ? '+' : '−'}${ar(c.total)}</b></div>
+  <table><tr><th>Article</th><th class="n">Qté</th><th class="n">Montant</th><th></th></tr>${Object.entries(c.art).map(([n, x]) =>
+    `<tr><td>${esc(n)}</td><td class="n">${x.q}</td><td class="n">${ar(x.v)}</td><td class="n"><button class="suppr" data-grp="${esc([c.t, c.c, n].join('|'))}" data-de="${de}" data-a="${a}" aria-label="Supprimer ${esc(n)}">Supprimer</button></td></tr>`).join('')}</table></div>`).join('');
 }
 
 function conseils() {
@@ -61,19 +62,16 @@ function conseils() {
 }
 
 const tuiles = (t, cats) => Object.keys(cats).map(c => `<button data-cat="${c}" data-type="${t}">${rond(c)}${c}</button>`).join('');
-const ligne = o => `<div class="op">${rond(o.c)}<div><b>${esc(o.n)}</b><div class="doux">${jolie(o.d)}, ${o.q} × ${ar(o.m)}</div></div><b class="${o.t === 'r' ? 'plus' : 'moins'}">${o.t === 'r' ? '+' : '−'}${ar(o.q * o.m)}</b></div>`;
-
 function bord() {
   const [a, b] = bornes(), ops = dans([a, b]), r = somme(ops, 'r'), d = somme(ops, 'd');
   const fin = iso(new Date()) < b ? iso(new Date()) : b;
   const nb = fin < a ? 0 : Math.round((new Date(fin) - new Date(a)) / 864e5) + 1;
-  const dernieres = [...ops].sort((x, y) => y.d.localeCompare(x.d) || y.id - x.id);
   return `<div class="carte-solde"><div>Solde de la période</div><div class="solde">${ar(r - d)}</div></div>
   <div class="duo"><div class="bloc">Recettes<br><b class="plus">${ar(r)}</b></div><div class="bloc">Dépenses<br><b class="moins">${ar(d)}</b></div></div>
   ${periode !== 'j' && nb ? `<p class="doux">Dépense moyenne : ${ar(d / nb)} par jour.</p>` : ''}
   <h2>Nouvelle dépense</h2><div class="grille">${tuiles('d', DEP)}</div><h2>Nouvelle recette</h2><div class="grille">${tuiles('r', REC)}</div>
-  <h2>Opérations (${ops.length})</h2>${dernieres.length ? `<div class="bloc">${dernieres.map(ligne).join('')}</div>` : '<p class="doux">Aucune opération.</p>'}
-  ${conseils()}<h2>Mes dépenses</h2>${tableau(ops, 'd')}<h2>Mes recettes</h2>${tableau(ops, 'r')}`;
+  <h2>Opérations</h2>${groupes(ops, a, b)}
+  ${conseils()}`;
 }
 
 function articles() {
@@ -84,8 +82,8 @@ function articles() {
 }
 
 function duJour() {
-  const l = data.ops.filter(x => x.d === iso(new Date())).sort((a, b) => b.id - a.id);
-  return l.length ? `<h2>Saisies d’aujourd’hui (${l.length})</h2><div class="bloc">${l.map(ligne).join('')}</div>` : '';
+  const j = iso(new Date()), l = dans([j, j]);
+  return l.length ? `<h2>Saisies d’aujourd’hui</h2>${groupes(l, j, j)}` : '';
 }
 
 function ajout() {
@@ -161,6 +159,12 @@ document.addEventListener('click', e => {
   const x = e.target.closest('button'); if (!x) return;
   const k = x.dataset;
   if (x.id !== 'ok' && x.id !== 'autre') message = '';
+  if (k.grp) {
+    const vise = o => [o.t, o.c, o.n].join('|') === k.grp && o.d >= k.de && o.d <= k.a;
+    const l = data.ops.filter(vise), q = l.reduce((t, o) => t + o.q, 0), v = l.reduce((t, o) => t + o.q * o.m, 0);
+    if (!confirm(`Supprimer ${l[0].n} (quantité ${q}, ${ar(v)}) ?`)) return;
+    data.ops = data.ops.filter(o => !vise(o)); sauver(); return afficher();
+  }
   if (k.v || k.cat) saisis = 0;
   if (k.cat) { type = k.type; choix = [k.cat, articles().find(a => a[0] === k.cat)[1]]; edition = null; vue = 'ajout'; }
   else if (k.p) periode = k.p;
