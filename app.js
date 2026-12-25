@@ -11,6 +11,9 @@ const REC = { 'Budget': ['Budget de la semaine'], 'Kandra': ['Kandra du mois'], 
 let data = { ops: [], perso: [] };
 try { data = JSON.parse(localStorage.getItem(CLE)) || data; } catch (e) {}
 
+const ICO = {'Alimentation':['🍲','#1e88e5'],'Séance sport':['🏋️','#43a047'],'Crédit Yas':['📱','#f9a825'],'Mets':['🍛','#fb6a3c'],'Autres':['🛍️','#8e44ad'],'Budget':['💵','#00897b'],'Kandra':['💼','#3949ab'],'Autres recettes':['➕','#546e7a']};
+const rond = c => `<span class="rond" style="background:${(ICO[c] || ICO.Autres)[1]}">${(ICO[c] || ICO.Autres)[0]}</span>`;
+let choix = null, message = '';
 let vue = 'bord', periode = 's', ref = new Date(), type = 'd', edition = null;
 const $ = s => document.querySelector(s);
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -57,13 +60,19 @@ function conseils() {
     ${manque.length ? `<p class="doux">Pas encore saisi : ${manque.join(', ')}.</p>` : ''}</div>`;
 }
 
+const tuiles = (t, cats) => Object.keys(cats).map(c => `<button data-cat="${c}" data-type="${t}">${rond(c)}${c}</button>`).join('');
+const ligne = o => `<div class="op">${rond(o.c)}<div><b>${esc(o.n)}</b><div class="doux">${jolie(o.d)}, ${o.q} × ${ar(o.m)}</div></div><b class="${o.t === 'r' ? 'plus' : 'moins'}">${o.t === 'r' ? '+' : '−'}${ar(o.q * o.m)}</b></div>`;
+
 function bord() {
   const [a, b] = bornes(), ops = dans([a, b]), r = somme(ops, 'r'), d = somme(ops, 'd');
   const fin = iso(new Date()) < b ? iso(new Date()) : b;
   const nb = fin < a ? 0 : Math.round((new Date(fin) - new Date(a)) / 864e5) + 1;
-  return `<div class="doux">Solde de la période</div><div class="solde ${r - d < 0 ? 'moins' : ''}">${ar(r - d)}</div>
+  const dernieres = [...ops].sort((x, y) => y.d.localeCompare(x.d) || y.id - x.id);
+  return `<div class="carte-solde"><div>Solde de la période</div><div class="solde">${ar(r - d)}</div></div>
   <div class="duo"><div class="bloc">Recettes<br><b class="plus">${ar(r)}</b></div><div class="bloc">Dépenses<br><b class="moins">${ar(d)}</b></div></div>
   ${periode !== 'j' && nb ? `<p class="doux">Dépense moyenne : ${ar(d / nb)} par jour.</p>` : ''}
+  <h2>Nouvelle dépense</h2><div class="grille">${tuiles('d', DEP)}</div><h2>Nouvelle recette</h2><div class="grille">${tuiles('r', REC)}</div>
+  <h2>Opérations (${ops.length})</h2>${dernieres.length ? `<div class="bloc">${dernieres.map(ligne).join('')}</div>` : '<p class="doux">Aucune opération.</p>'}
   ${conseils()}<h2>Mes dépenses</h2>${tableau(ops, 'd')}<h2>Mes recettes</h2>${tableau(ops, 'r')}`;
 }
 
@@ -77,9 +86,10 @@ function articles() {
 function ajout() {
   const o = data.ops.find(x => x.id === edition);
   const cats = Object.keys(type === 'd' ? DEP : REC);
-  return `<div class="duo"><button data-t="d" class="${type === 'd' ? 'principal' : ''}">Dépense</button><button data-t="r" class="${type === 'r' ? 'principal' : ''}">Recette</button></div>
+  const sel = o ? [o.c, o.n] : choix || [];
+  return `${message ? `<div class="ok" role="status">${esc(message)}</div>` : ''}<div class="duo"><button data-t="d" class="${type === 'd' ? 'principal' : ''}">Dépense</button><button data-t="r" class="${type === 'r' ? 'principal' : ''}">Recette</button></div>
   <label for="art">Article</label><select id="art">${cats.map(c => `<optgroup label="${c}">${articles().filter(x => x[0] === c).map(([, n]) =>
-    `<option value="${esc(c + '|' + n)}" ${o && o.c === c && o.n === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}<option value="+">Nouvel article…</option></select>
+    `<option value="${esc(c + '|' + n)}" ${sel[0] === c && sel[1] === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}<option value="+">Nouvel article…</option></select>
   <div id="nouveau" hidden><label for="cat">Catégorie</label><select id="cat">${cats.map(c => `<option>${c}</option>`).join('')}</select><label for="nom">Nom de l’article</label><input id="nom" maxlength="40"></div>
   <div class="duo"><div><label for="q">Quantité</label><input id="q" type="number" inputmode="decimal" min="0" step="any" value="${o ? o.q : 1}"></div>
   <div><label for="m">Prix unitaire (Ar)</label><input id="m" type="number" inputmode="decimal" min="0" step="any" value="${o ? o.m : ''}"></div></div>
@@ -127,7 +137,10 @@ function enregistrer() {
   const op = { id: edition || Date.now(), t: type, c, n, q, m, d };
   const i = data.ops.findIndex(x => x.id === edition);
   if (i < 0) data.ops.push(op); else data.ops[i] = op;
-  sauver(); edition = null; ref = new Date(d + 'T12:00'); vue = 'bord'; afficher();
+  sauver(); ref = new Date(d + 'T12:00'); choix = [c, n];
+  if (edition) { edition = null; vue = 'bord'; return afficher(); }
+  message = `✓ Enregistré : ${n}, ${ar(q * m)}. Vous pouvez en ajouter un autre.`;
+  afficher(); $('#d').value = d; scrollTo(0, 0);
 }
 
 function telecharger(nom, contenu) {
@@ -138,9 +151,11 @@ function telecharger(nom, contenu) {
 document.addEventListener('click', e => {
   const x = e.target.closest('button'); if (!x) return;
   const k = x.dataset;
-  if (k.p) periode = k.p;
-  else if (k.v) { vue = k.v; edition = null; }
-  else if (k.t) { type = k.t; edition = null; }
+  if (x.id !== 'ok') message = '';
+  if (k.cat) { type = k.type; choix = [k.cat, articles().find(a => a[0] === k.cat)[1]]; edition = null; vue = 'ajout'; }
+  else if (k.p) periode = k.p;
+  else if (k.v) { vue = k.v; edition = null; choix = null; }
+  else if (k.t) { type = k.t; edition = null; choix = null; }
   else if (k.mod) { const o = data.ops.find(y => y.id == k.mod); edition = o.id; type = o.t; vue = 'ajout'; }
   else if (k.sup) { if (!confirm('Supprimer cette saisie ?')) return; data.ops = data.ops.filter(y => y.id != k.sup); sauver(); }
   else if (x.id === 'prec' || x.id === 'suiv') {
@@ -154,6 +169,7 @@ document.addEventListener('click', e => {
     data.ops.map(o => [o.d, o.t === 'd' ? 'Dépense' : 'Recette', o.c, /^[=+\-@]/.test(o.n) ? "'" + o.n : o.n, o.q, o.m, o.q * o.m].join(';').replace(/\n/g, ' ')).join('\n'));
   else return;
   afficher();
+  if (k.v || k.cat) scrollTo(0, 0);
 });
 document.addEventListener('input', e => { if (e.target.id === 'q' || e.target.id === 'm') calculer(); });
 document.addEventListener('change', async e => {
