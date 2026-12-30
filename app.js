@@ -101,6 +101,17 @@ function ajout() {
   ${o ? '' : duJour()}`;
 }
 
+function jours() {
+  const ops = dans(bornes()), l = [...new Set(ops.map(o => o.d))].sort();
+  if (!l.length) return '<p class="doux">Aucune saisie sur cette période.</p>';
+  const val = (x, t) => somme(x, t) ? ar(somme(x, t)) : '–';
+  const date = d => d.split('-').reverse().join('/');
+  return `<div class="bloc"><table><tr><th>Date</th><th class="n">Total dépense</th><th class="n">Total recette</th></tr>${l.map(d => {
+    const x = ops.filter(o => o.d === d);
+    return `<tr><td>${date(d)}</td><td class="n moins">${val(x, 'd')}</td><td class="n plus">${val(x, 'r')}</td></tr>`;
+  }).join('')}<tr><th>Total</th><th class="n moins">${val(ops, 'd')}</th><th class="n plus">${val(ops, 'r')}</th></tr></table></div>`;
+}
+
 function hist() {
   const ops = dans(bornes()).sort((a, b) => b.d.localeCompare(a.d));
   if (!ops.length) return '<p class="doux">Aucune saisie sur cette période.</p>';
@@ -120,7 +131,7 @@ function afficher() {
   document.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('actif', x.dataset.v === vue));
   $('#periodes').hidden = $('#nav-date').hidden = vue === 'ajout' || vue === 'reg';
   $('#periodes').style.display = $('#nav-date').style.display = $('#periodes').hidden ? 'none' : 'flex';
-  $('#vue').innerHTML = { bord, ajout, hist, reg }[vue]();
+  $('#vue').innerHTML = { bord, ajout, jours, hist, reg }[vue]();
   if (vue === 'ajout') { if (!edition) dernierPrix(); calculer(); }
 }
 
