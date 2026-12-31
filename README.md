@@ -13,3 +13,5 @@ Sur iPhone : Safari → Partager → **Sur l'écran d'accueil**.
 
 ## Données
 Elles restent sur l'appareil. Effacer les données du navigateur les supprime : utilisez **Sauvegarde**.
+
+Version 5
